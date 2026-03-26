@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Brhuntux</title>
+
+<style>
+body { font-family: Arial; margin: 0; background: #f0f2f5; }
+header { background: black; color: white; padding: 15px; text-align: center; }
+.container { padding: 10px; }
+
+input, textarea {
+    width: 100%;
+    padding: 8px;
+    margin-top: 5px;
+}
+
+button {
+    background: black;
+    color: white;
+    border: none;
+    padding: 10px;
+    margin-top: 5px;
+    width: 100%;
+}
+
+.post {
+    background: white;
+    padding: 10px;
+    margin-top: 10px;
+}
+
+img, video {
+    width: 100%;
+    margin-top: 10px;
+}
+</style>
+</head>
+
+<body>
+
+<header><h2>Brhuntux</h2></header>
+
+<div class="container">
+
+<div id="login">
+<h3>Crear perfil</h3>
+<input id="usuario" placeholder="Nombre de usuario">
+<button onclick="entrar()">Entrar</button>
+</div>
+
+<div id="app" style="display:none;">
+
+<h3 id="user"></h3>
+
+<textarea id="texto" placeholder="Publica algo..."></textarea>
+<input type="file" id="archivo">
+<button onclick="publicar()">Publicar</button>
+
+<div id="feed"></div>
+
+</div>
+
+</div>
+
+<script>
+let usuario = localStorage.getItem("usuario");
+let usuarios = JSON.parse(localStorage.getItem("usuarios")) || [];
+
+if(usuario) iniciar();
+
+function entrar(){
+    usuario = document.getElementById("usuario").value;
+    if(usuario==="") return;
+
+    if(!usuarios.includes(usuario)){
+        usuarios.push(usuario);
+        localStorage.setItem("usuarios", JSON.stringify(usuarios));
+    }
+
+    localStorage.setItem("usuario", usuario);
+    iniciar();
+}
+
+function iniciar(){
+    document.getElementById("login").style.display="none";
+    document.getElementById("app").style.display="block";
+    document.getElementById("user").innerText="@" + usuario;
+    mostrar();
+}
+
+function publicar(){
+    let texto = document.getElementById("texto").value;
+    let archivo = document.getElementById("archivo").files[0];
+
+    let reader = new FileReader();
+
+    reader.onload = function(){
+        let posts = JSON.parse(localStorage.getItem("posts")) || [];
+
+        posts.push({
+            user: usuario,
+            texto: texto,
+            media: reader.result,
+            tipo: archivo ? archivo.type : "",
+            likes: 0,
+            comentarios: [],
+            seguidores: []
+        });
+
+        localStorage.setItem("posts", JSON.stringify(posts));
+        mostrar();
+    }
+
+    if(archivo){
+        reader.readAsDataURL(archivo);
+    } else {
+        reader.onload();
+    }
+
+    document.getElementById("texto").value="";
+}
+
+function like(i){
+    let posts = JSON.parse(localStorage.getItem("posts"));
+    posts[i].likes++;
+    localStorage.setItem("posts", JSON.stringify(posts));
+    mostrar();
+}
+
+function comentar(i){
+    let txt = document.getElementById("c_"+i).value;
+    if(txt==="") return;
+
+    let posts = JSON.parse(localStorage.getItem("posts"));
+    posts[i].comentarios.push(usuario + ": " + txt);
+    localStorage.setItem("posts", JSON.stringify(posts));
+    mostrar();
+}
+
+function seguir(user){
+    let seguidos = JSON.parse(localStorage.getItem("siguiendo")) || [];
+
+    if(!seguidos.includes(user)){
+        seguidos.push(user);
+    }
+
+    localStorage.setItem("siguiendo", JSON.stringify(seguidos));
+    alert("Ahora sigues a " + user);
+}
+
+function mostrar(){
+    let posts = JSON.parse(localStorage.getItem("posts")) || [];
+    let feed = document.getElementById("feed");
+
+    feed.innerHTML="";
+
+    posts.slice().reverse().forEach((p,i)=>{
+
+        let realIndex = posts.length-1-i;
+
+        let mediaHTML = "";
+
+        if(p.tipo.startsWith("image")){
+            mediaHTML = `<img src="${p.media}">`;
+        }
+
+        if(p.tipo.startsWith("video")){
+            mediaHTML = `<video controls src="${p.media}"></video>`;
+        }
+
+        let comentariosHTML="";
+        p.comentarios.forEach(c=>{
+            comentariosHTML += `<div>${c}</div>`;
+        });
+
+        feed.innerHTML += `
+        <div class="post">
+        <b>${p.user}</b>
+        <button onclick="seguir('${p.user}')">Seguir</button>
+
+        <p>${p.texto}</p>
+
+        ${mediaHTML}
+
+        ❤️ ${p.likes}
+        <button onclick="like(${realIndex})">Like</button>
+
+        <input id="c_${realIndex}" placeholder="Comentario">
+        <button onclick="comentar(${realIndex})">Comentar</button>
+
+        ${comentariosHTML}
+        </div>
+        `;
+    });
+}
+</script>
+
+</body>
+</html>
